@@ -3,7 +3,7 @@ TARGET = main.exe # name of the exe
 CFLAGS =	-std=c++17 -O2 \
 			-Wall -Werror \
 			-Wno-error=sign-compare -Wno-error=narrowing \
-			-I thirdparty/eigen# compiler flags
+			-I thirdparty/eigen # compiler flags
 LDFLAGS = # default linker flags --> empty
 
 SRC_DIR = src
