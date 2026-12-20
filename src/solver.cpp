@@ -1,6 +1,5 @@
+#include "solver.h"
 #include <iostream>
-#include <vector>
-#include <Eigen/Dense>
 
 // Using is like a typedef but can be used for templates as well
 // ComputeMatrix is a dynamic-size matrix of doubles with row-major storage order
@@ -20,7 +19,7 @@ ComputeMatrix kronecker_prod(ComputeMatrix& K, ComputeMatrix& O) {
     return result;
 }
 
-ComputeVector solve(ComputeMatrix K, ComputeVector force, std::vector<int>& u_fixed_idx, double eps = 1e-9) {
+ComputeVector solve(ComputeMatrix K, ComputeVector force, std::vector<int>& u_fixed_idx, double eps) {
     
     for (int d : u_fixed_idx) {
         K.row(d).setZero();
@@ -120,14 +119,4 @@ void test_case_diagonal(){
 
     ComputeVector u = solve(Ko, F, u_fixed_idx);
     std::cout << "u = \n" << u << std::endl;
-}
-
-int main(){
-    std::cout << "Horizontal test case:\n" << std::endl;
-    test_case_horizontal();
-
-    std::cout << std::endl;
-
-    std::cout << "Diagonal test case:\n" << std::endl;
-    test_case_diagonal();
 }
