@@ -1,11 +1,11 @@
 #include "solver.h"
-#include "mesh.h"
 #include <iostream>
+#include <cmath>
 
 // using ComputeMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 // using ComputeVector = Eigen::VectorXd;
 
-ComputeMatrix kronecker_prod(ComputeMatrix& K, ComputeMatrix& O) {
+ComputeMatrix kronecker_prod(const ComputeMatrix& K, const ComputeMatrix& O) {
     ComputeMatrix result(2 * K.rows(), 2 * K.cols());
 
     for (Eigen::Index i = 0; i < K.rows(); ++i) {
@@ -17,7 +17,7 @@ ComputeMatrix kronecker_prod(ComputeMatrix& K, ComputeMatrix& O) {
     return result;
 }
 
-ComputeVector solve(ComputeMatrix K, ComputeVector force, std::vector<int>& u_fixed_idx, double eps = 1e-9) {
+ComputeVector solve(ComputeMatrix K, ComputeVector force, const std::vector<int>& u_fixed_idx, double eps = 1e-9) {
     
     for (int d : u_fixed_idx) {
         K.row(d).setZero();
@@ -46,29 +46,28 @@ ComputeMatrix assemble_K(const Mesh& mesh){
     int size_matrix_k = 2 * mesh.nodes.size();
     ComputeMatrix K = ComputeMatrix::Zero(size_matrix_k, size_matrix_k);
 
-    for(Spring s : mesh.springs){
+    ComputeVector e_n(2);
+    ComputeMatrix one_O(2,2);
+    ComputeMatrix one_K(2,2);
 
+
+    for(const Spring& s : mesh.springs){
         if(!s.active) continue;
 
-        const Node a = mesh.nodes[s.node_a];
-        const Node b = mesh.nodes[s.node_b];
+        const Node& a = mesh.nodes[s.node_a];
+        const Node& b = mesh.nodes[s.node_b];
 
-        ComputeMatrix one_K(2,2);
-        one_K <<    s.k, -s.k,
-                    -s.k, s.k;
-
-        ComputeVector e_n(2);
         e_n << (b.x - a.x), (b.z - a.z);
-        double L = e_n.norm();
-        if (L == 0.0) continue;
-        e_n.normalize();
+        e_n /= s.length;
 
-        ComputeMatrix one_O = e_n * e_n.transpose();
-        
+        one_K << s.k, -s.k,
+                 -s.k, s.k;
+
+        one_O = e_n * e_n.transpose();
         ComputeMatrix Ko = kronecker_prod(one_K, one_O);
 
-        int idx_a = 2 * a.id;
-        int idx_b = 2 * b.id;
+        int idx_a = 2 * s.node_a;
+        int idx_b = 2 * s.node_b;
 
         K.block<2, 2>(idx_a, idx_a) += Ko.block<2, 2>(0, 0);
         K.block<2, 2>(idx_a, idx_b) += Ko.block<2, 2>(0, 2);
@@ -85,11 +84,11 @@ ComputeVector solve_mesh(const Mesh& mesh, double eps){
     ComputeVector force = ComputeVector::Zero(n_length * 2);
     std::vector<int> u_fixed_idx;
 
-    for(Node n : mesh.nodes){
+    for(const Node& n : mesh.nodes){
         if(n.fx != 0.0 || n.fz != 0.0){
             force[n.id * 2] = n.fx;
             force[n.id * 2 + 1] = n.fz;
-        };
+        }
 
         if(n.fixed_x){
             u_fixed_idx.push_back(n.id * 2);
@@ -155,7 +154,7 @@ void test_case_diagonal(){
 
     std::cout << std::endl;
 
-    double k = 1.0 / sqrt(2.0); 
+    double k = 1.0 / std::sqrt(2.0); 
     ComputeMatrix K(2, 2);
     K << 1.0, -1.0, -1.0, 1.0;
     K *= k;

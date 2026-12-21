@@ -1,6 +1,7 @@
 #pragma once //verhindert dass die Datei doppelt eingefügt wird
 
-#include <vector>
+#include "mesh.h"
+// #include <vector> - bereits in mesh.h vorhanden
 #include <Eigen/Dense>
 
 // Using is like a typedef but can be used for templates as well
