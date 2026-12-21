@@ -6,7 +6,7 @@ struct Node{
     // eindeutige ID, mit welcher die Node erkannt werden kann
     int id = -1;
 
-    // Position in der Fläche durch x und y
+    // Position in der Fläche durch x und z
     double x = 0.0;
     double z = 0.0;
 
@@ -29,6 +29,9 @@ struct Spring{
 
     // Federsteifigkeit:
     double k = 1.0;
+
+    // Länge der Feder:
+    double length = 1.0;
 
     // wurde die Feder bereits wegoptimiert / nicht angelegt:
     bool active = false;
