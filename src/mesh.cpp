@@ -1,4 +1,5 @@
 #include "mesh.h"
+#include <cmath>
 #include <iostream>
 
 void create_springs(Mesh& mesh, int amount_nodes_x, int amount_nodes_z){ 
@@ -9,11 +10,21 @@ void create_springs(Mesh& mesh, int amount_nodes_x, int amount_nodes_z){
     int amount_springs_diagonal = (amount_nodes_x -1) * (amount_nodes_z - 1);
     mesh.springs.resize(amount_springs_horizontal + amount_springs_vertical + amount_springs_diagonal * 2);
 
-    auto create_spring = [&mesh](int node_a, int node_b, bool active) -> Spring {
+
+    auto create_spring = [&mesh](int a, int b) -> Spring {
+        const Node& n_a = mesh.nodes[a];
+        const Node& n_b = mesh.nodes[b];
+
+        double dx = n_b.x - n_a.x;
+        double dz = n_b.z - n_a.z;
+        double L = std::sqrt(dx * dx + dz * dz);
+                
         Spring s;
-        s.node_a = node_a;
-        s.node_b = node_b;
-        s.active = active;
+        s.node_a = n_a.id;
+        s.node_b = n_b.id;
+        s.length = L;
+        s.k = (L > 0.0) ? (1.0 / L) : 0.0;
+        s.active = n_a.active && n_b.active && (L > 0.0);
         return s;
     };
 
@@ -22,51 +33,27 @@ void create_springs(Mesh& mesh, int amount_nodes_x, int amount_nodes_z){
         for(int x = 0; x < amount_nodes_x; x++){
 
             int pos = z * amount_nodes_x + x;
-            bool last_row = z == (amount_nodes_z - 1); // true wenn es die letzte Reihe ist
-            bool last_column = x == (amount_nodes_x - 1); // true wenn es die letzte Spalte ist
-
-            int id_pos = mesh.nodes[pos].id;
-            int id_next = -1, id_down = -1, id_diagonal_right = -1, id_diagonal_left = -1;
-            if(!last_column) id_next = mesh.nodes[pos + 1].id;
-            if(!last_row) id_down = mesh.nodes[pos + amount_nodes_x].id;
-            if(!last_column && !last_row) id_diagonal_right = mesh.nodes[pos + amount_nodes_x + 1].id;
-            if(x > 0 && !last_row) id_diagonal_left = mesh.nodes[pos + amount_nodes_x - 1].id;
-
-            // erstellen der Springs wenn der Knoten nicht aktiv ist
-            if(!mesh.nodes[pos].active){
-                if(!last_column) mesh.springs[pos - z] = create_spring(id_pos, id_next, false);
-                if(!last_row) mesh.springs[pos + amount_springs_horizontal] = create_spring(id_pos, id_down, false);
-                if(!last_column && !last_row){
-                    mesh.springs[pos - z + amount_springs_horizontal + amount_springs_vertical] =  create_spring(id_pos, id_diagonal_right, false);
-                };
-                if(!last_row && x > 0){
-                    mesh.springs[pos - 1 - z + amount_springs_horizontal + amount_springs_vertical + amount_springs_diagonal] = create_spring(id_pos, id_diagonal_left, false);
-                };
-                continue;
-            };
+            bool last_row = (z == amount_nodes_z - 1); // true wenn es die letzte Reihe ist
+            bool last_column = (x == amount_nodes_x - 1); // true wenn es die letzte Spalte ist
 
             // erstellen der horizontalen Federn:
             if(!last_column){
-                bool is_active = mesh.nodes[pos + 1].active;
-                mesh.springs[pos - z] = create_spring(id_pos, id_next, is_active);
-            };
+                mesh.springs[pos - z] = create_spring(pos, pos + 1);
+            }
 
             // erstellen der vertikalen Federn:
             if(!last_row){
-                bool is_active = mesh.nodes[pos + amount_nodes_x].active;
-                mesh.springs[pos + amount_springs_horizontal] = create_spring(id_pos, id_down, is_active);
-            };
+                mesh.springs[pos + amount_springs_horizontal] = create_spring(pos, pos + amount_nodes_x);
+            }
 
             // erstellen der diagonalen Federn nach rechts unten:
             if(!last_column && !last_row){
-                bool is_active = mesh.nodes[pos + amount_nodes_x + 1].active; 
-                mesh.springs[pos - z + amount_springs_horizontal + amount_springs_vertical] =  create_spring(id_pos, id_diagonal_right, is_active);
-            };
+                mesh.springs[pos - z + amount_springs_horizontal + amount_springs_vertical] = create_spring(pos, pos + amount_nodes_x + 1);
+            }
 
             // erstellen der diagonalen Federn nach links unten:
             if(!last_row && x > 0){
-                bool is_active = mesh.nodes[pos + amount_nodes_x - 1].active;
-                mesh.springs[pos - 1 - z + amount_springs_horizontal + amount_springs_vertical + amount_springs_diagonal] = create_spring(id_pos, id_diagonal_left, is_active);
+                mesh.springs[pos - 1 - z + amount_springs_horizontal + amount_springs_vertical + amount_springs_diagonal] = create_spring(pos, pos + amount_nodes_x -1);
             };
         };
     }; 
