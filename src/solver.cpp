@@ -18,11 +18,15 @@ ComputeMatrix kronecker_prod(const ComputeMatrix& K, const ComputeMatrix& O) {
 }
 
 ComputeVector solve(ComputeMatrix K, ComputeVector force, const std::vector<int>& u_fixed_idx, double eps = 1e-9) {
-    
+    if (K.rows() == 0 || K.cols() == 0) {
+        return ComputeVector();
+    }
+
     for (int d : u_fixed_idx) {
         K.row(d).setZero();
         K.col(d).setZero();
         K(d, d) = 1.0;
+        force(d) = 0.0;
     }
 
     // Ku = f --> solve u = K^{-1} f numerically efficient
@@ -42,8 +46,11 @@ ComputeVector solve(ComputeMatrix K, ComputeVector force, const std::vector<int>
     return u;
 }
 
-ComputeMatrix assemble_K(const Mesh& mesh){
-    int size_matrix_k = 2 * mesh.nodes.size();
+ComputeMatrix assemble_K(const TopMesh& mesh){
+    int size_matrix_k = 2 * static_cast<int>(mesh.nodes.size());
+    if (size_matrix_k <= 0) {
+        return ComputeMatrix(0, 0);
+    }
     ComputeMatrix K = ComputeMatrix::Zero(size_matrix_k, size_matrix_k);
 
     ComputeVector e_n(2);
@@ -77,7 +84,7 @@ ComputeMatrix assemble_K(const Mesh& mesh){
     return K;
 }
 
-ComputeVector solve_mesh(const Mesh& mesh, double eps){
+ComputeVector solve_mesh(const TopMesh& mesh, double eps){
     ComputeMatrix K = assemble_K(mesh);
     int n_length = mesh.nodes.size();
     

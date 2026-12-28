@@ -10,7 +10,7 @@
 using ComputeMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 using ComputeVector = Eigen::VectorXd;
 
-ComputeVector solve_mesh(const Mesh& mesh, double eps = 1e-9);
+ComputeVector solve_mesh(const TopMesh& mesh, double eps = 1e-9);
 
 void test_case_horizontal();
 void test_case_diagonal();

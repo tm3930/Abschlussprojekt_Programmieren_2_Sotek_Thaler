@@ -2,7 +2,7 @@
 #include <cmath>
 #include <iostream>
 
-void create_springs(Mesh& mesh, int amount_nodes_x, int amount_nodes_z){ 
+void create_springs(TopMesh& mesh, int amount_nodes_x, int amount_nodes_z){ 
     mesh.springs.clear();
     
     int amount_springs_horizontal = (amount_nodes_x - 1) *  amount_nodes_z;
@@ -60,7 +60,7 @@ void create_springs(Mesh& mesh, int amount_nodes_x, int amount_nodes_z){
 };
 
 void test_case_create_mesh(){
-    Mesh mesh;
+    TopMesh mesh;
 
     // erstellt ein Rechteck mit folgenden Maßen:
     int length_x = 10;
