@@ -20,6 +20,9 @@ struct Node{
 
     // wurde der Punkt bereits wegoptimiert / nicht angelegt:
     bool active = false;
+
+    // gespeicherte Dehnungsenergie (für die Optimierung relevant):
+    double energy = 0.0;
 };
 
 struct Spring{
@@ -40,11 +43,11 @@ struct Spring{
     double energy = 0.0;
 };
 
-struct Mesh{
+struct TopMesh{
     std::vector<Node> nodes;
     std::vector<Spring> springs;
 };
 
-void create_springs(Mesh& mesh, int amount_nodes_x, int amount_nodes_z);
+void create_springs(TopMesh& mesh, int amount_nodes_x, int amount_nodes_z);
 
 void test_case_create_mesh();
