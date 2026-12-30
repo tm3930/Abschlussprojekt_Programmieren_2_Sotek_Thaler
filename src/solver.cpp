@@ -1,9 +1,10 @@
 #include "solver.h"
+
+#include <stdexcept>
 #include <iostream>
 #include <cmath>
+#include <vector>
 
-// using ComputeMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
-// using ComputeVector = Eigen::VectorXd;
 
 ComputeMatrix kronecker_prod(const ComputeMatrix& K, const ComputeMatrix& O) {
     ComputeMatrix result(2 * K.rows(), 2 * K.cols());
@@ -46,66 +47,99 @@ ComputeVector solve(ComputeMatrix K, ComputeVector force, const std::vector<int>
     return u;
 }
 
-ComputeMatrix assemble_K(const TopMesh& mesh){
-    int size_matrix_k = 2 * static_cast<int>(mesh.nodes.size());
+Solver::Solver(double eps){
+    set_eps(eps);
+}
+
+void Solver::set_eps(double eps){
+    if (eps <= 0.0) {
+        throw std::invalid_argument("eps muss groesser als 0 sein.");
+    }
+    _eps = eps;
+}
+
+ComputeMatrix Solver::assemble_K(const TopMesh& mesh) const {
+    const std::vector<Node>& nodes = mesh.get_nodes();
+    const std::vector<Spring>& springs = mesh.get_springs();
+
+    int size_matrix_k = 2 * static_cast<int>(nodes.size());
     if (size_matrix_k <= 0) {
         return ComputeMatrix(0, 0);
     }
+
     ComputeMatrix K = ComputeMatrix::Zero(size_matrix_k, size_matrix_k);
 
     ComputeVector e_n(2);
-    ComputeMatrix one_O(2,2);
-    ComputeMatrix one_K(2,2);
+    ComputeMatrix one_O(2, 2);
+    ComputeMatrix one_K(2, 2);
 
+    for (const Spring& s : springs) {
+        if (!s.is_active() || s.get_length() <= 0.0) {
+            continue;
+        }
 
-    for(const Spring& s : mesh.springs){
-        if(!s.active) continue;
+        const Node& a = mesh.get_node(s.get_node_a());
+        const Node& b = mesh.get_node(s.get_node_b());
 
-        const Node& a = mesh.nodes[s.node_a];
-        const Node& b = mesh.nodes[s.node_b];
+        e_n << (b.get_x() - a.get_x()), (b.get_z() - a.get_z());
+        e_n /= s.get_length();
 
-        e_n << (b.x - a.x), (b.z - a.z);
-        e_n /= s.length;
-
-        one_K << s.k, -s.k,
-                 -s.k, s.k;
+        one_K << s.get_k(), -s.get_k(),
+                -s.get_k(),  s.get_k();
 
         one_O = e_n * e_n.transpose();
         ComputeMatrix Ko = kronecker_prod(one_K, one_O);
 
-        int idx_a = 2 * s.node_a;
-        int idx_b = 2 * s.node_b;
+        int idx_a = 2 * s.get_node_a();
+        int idx_b = 2 * s.get_node_b();
 
         K.block<2, 2>(idx_a, idx_a) += Ko.block<2, 2>(0, 0);
         K.block<2, 2>(idx_a, idx_b) += Ko.block<2, 2>(0, 2);
         K.block<2, 2>(idx_b, idx_a) += Ko.block<2, 2>(2, 0);
         K.block<2, 2>(idx_b, idx_b) += Ko.block<2, 2>(2, 2);
     }
+
     return K;
 }
 
-ComputeVector solve_mesh(const TopMesh& mesh, double eps){
+//
+ComputeVector Solver::solve_mesh(const TopMesh& mesh) const {
+    const std::vector<Node>& nodes = mesh.get_nodes();
+
+    int n_length = static_cast<int>(nodes.size());
+
+    if (n_length == 0) {
+        return ComputeVector();
+    }
+
     ComputeMatrix K = assemble_K(mesh);
-    int n_length = mesh.nodes.size();
-    
     ComputeVector force = ComputeVector::Zero(n_length * 2);
-    std::vector<int> u_fixed_idx;
+    std::vector<int> u_fixed_id;
 
-    for(const Node& n : mesh.nodes){
-        if(n.fx != 0.0 || n.fz != 0.0){
-            force[n.id * 2] = n.fx;
-            force[n.id * 2 + 1] = n.fz;
+    for (const Node& n : nodes) {
+        int id_x = n.get_id() * 2;
+        int id_z = n.get_id() * 2 + 1;
+        
+        if (!n.is_active()) {
+            u_fixed_id.push_back(id_x);
+            u_fixed_id.push_back(id_z);
+            continue;
         }
 
-        if(n.fixed_x){
-            u_fixed_idx.push_back(n.id * 2);
+        if (n.has_load()) {
+            force[id_x] = n.get_fx();
+            force[id_z] = n.get_fz();
         }
-        if(n.fixed_z){
-            u_fixed_idx.push_back(n.id * 2 + 1);
-        } 
-    } 
 
-    return solve(K, force, u_fixed_idx, eps);
+        if (n.is_fixed_x()) {
+            u_fixed_id.push_back(id_x);
+        }
+        if (n.is_fixed_z()) {
+            u_fixed_id.push_back(id_z);
+        }
+    }
+
+    return solve(K, force, u_fixed_id, _eps);
 }
 
 
